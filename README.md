@@ -32,7 +32,7 @@ Everything below works on test-86.
 
 ## Known issues
 
-- **Flashing and security patch level:** the flashable image tells the bootloader that `boot` is at security patch 2026-11-01, the stock value on ColorOS 17.0.1.202 ([below](#installing)). On a ROM whose own boot patch level is newer, a flashed kernel may stop at the logo and restart into recovery. If that happens, don't wipe data: flash your stock `boot` back, and use `fastboot boot`.
+None known on test-86.
 
 Each release's notes list what changed and anything known to be broken in that build.
 
