@@ -1,0 +1,55 @@
+--- a/vendor/qcom/opensource/wlan/platform/cnss2/pci.c	2026-12-13 13:21:44.470123656 +0800
++++ b/vendor/qcom/opensource/wlan/platform/cnss2/pci.c	2026-12-13 13:21:44.530474125 +0800
+@@ -4573,6 +4573,18 @@
+ 	return 0;
+ }
+ 
++/* OnePlus 13 / 6.18 port: firmware on this device does not report
++ * drv_connected before its first WoW registration, so cnss_pci_suspend()
++ * used to return -EAGAIN every time and the whole system suspend failed
++ * (measured: 40% of attempts). Let the suspend path continue without DRV
++ * (WoW) offload instead, and make it switchable at runtime.
++ */
++static bool cnss_pci_allow_non_drv_suspend = true;
++module_param_named(allow_non_drv_suspend, cnss_pci_allow_non_drv_suspend,
++		   bool, 0644);
++MODULE_PARM_DESC(allow_non_drv_suspend,
++		 "continue system suspend when firmware reports no DRV (WoW) support");
++
+ static int cnss_pci_suspend_driver(struct cnss_pci_data *pci_priv)
+ {
+ 	struct pci_dev *pci_dev = pci_priv->pci_dev;
+@@ -4594,7 +4606,17 @@
+ 			cnss_pr_info("Failed to suspend host driver, err = %d\n",
+ 				    ret);
+ 			#endif  /* OPLUS_FEATURE_WIFI_DCS_SWITCH */
+-			ret = -EAGAIN;
++			if (cnss_pci_allow_non_drv_suspend) {
++				/* Host driver refused DRV suspend: fall through to the
++				 * PCI link / MHI suspend path instead of failing the
++				 * whole device suspend.
++				 */
++				cnss_pr_info("host driver suspend refused (%d), continuing without DRV\n",
++					     ret);
++				ret = 0;
++			} else {
++				ret = -EAGAIN;
++			}
+ 		}
+ 	}
+ 
+@@ -4794,8 +4816,12 @@
+ 			cnss_pci_get_drv_connected(pci_priv);
+ 		if (!pci_priv->drv_connected_last) {
+ 			cnss_pr_dbg("Firmware does not support non-DRV suspend, reject\n");
+-			ret = -EAGAIN;
+-			goto out;
++			if (cnss_pci_allow_non_drv_suspend) {
++				cnss_pr_info("drv_connected=0, continuing suspend without DRV offload\n");
++			} else {
++				ret = -EAGAIN;
++				goto out;
++			}
+ 		}
+ 	}
+ 
