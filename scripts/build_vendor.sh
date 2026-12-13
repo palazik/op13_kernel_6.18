@@ -83,6 +83,10 @@ prepare() {
 	# this port's fixes first as well: some patterns the reference's sweep would take wrongly
 	# (an hrtimer callback from a table)
 	python3 -I "$ROOT/scripts/vendor_fix618.py" "$T/vendor" > /dev/null
+	# cnss2 must not fail the whole system suspend just because firmware reports no DRV (WoW)
+	# offload: on a PJZ110 / ColorOS 17.0.1.202 that made 40.5% of suspend attempts fail
+	# (scripts/cnss_fix618.py)
+	python3 -I "$ROOT/scripts/cnss_fix618.py" "$T/vendor"
 	# the reference's sweep over the whole copy, its files on every CPU (scripts/par_fix618.py: the
 	# same per-file fixes; one after another it took ~4 min a pass)
 	python3 -I "$ROOT/scripts/par_fix618.py" "$REF" "$J" "$T"/vendor/* "$T"/msm8750 2>&1 \
