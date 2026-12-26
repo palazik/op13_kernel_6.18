@@ -21,8 +21,13 @@ REL=$(cat "$O/include/config/kernel.release")
 # the bring-up logger (tools/prep_common.sh): its command line and module set with OP13_LOGGER=1 only
 LOGGER=${OP13_LOGGER:-0}
 # The reference's own boot options (tools/ak3/anykernel-618.sh), where they are not Xiaomi's: an oops
-# in a driver is not a panic, the vendor's per-task area in task_struct (GKI sizes it at boot), no
-# console on the debug UART, proxy execution off, Qualcomm's CMA use.
+# in a driver is not a panic, the vendor's per-task area in task_struct (GKI sizes it at boot),
+# proxy execution off, Qualcomm's CMA use.
+# Not its initcall_blacklist=qcom_geni_serial_init (there until test-100, to keep the console off the
+# debug UART; vendor_boot's console=ttynull does that): the UART, on in the phone's DT, had no driver,
+# and its suppliers wait for every consumer. The global clock controller and five interconnects
+# (cnoc_cfg, aggre1_noc, gem_noc, clk_virt, mc_virt) so kept their boot votes, and the SoC out of deep
+# sleep (issue #5). The stock kernel has the driver built in too
 # RAMOOPS: the log where the stock kernel keeps its own (its ramoops: 0x240000@0x880000000, ecc 0,
 # console 0x40000 then pmsg 0x200000, as the DT's qcom,ramoops node lays it out; written write-combined,
 # not cached as the stock kernel maps it, so nothing is left in a cache at a reset), from the built-in
@@ -41,7 +46,7 @@ RAMOOPS="$RAMOOPS ramoops.console_pin=98304"
 # No sysctl.kernel.printk=1 (the reference has it): applied just before init runs (~0.74 s), it took
 # the console level to 1 and left only KERN_EMERG -- k618_load and oopses -- in the pstore log from
 # then on (test-15 to test-31: every driver and init message after 0.74 s was missing)
-BASE="printk.devkmsg=on log_buf_len=16M sysctl.kernel.panic_on_oops=0 panic=5 initcall_blacklist=qcom_geni_serial_init android_arch_task_struct_size=1024 sched_proxy_exec=0 erofs.reserved_pages=64 restrict_cma_redirect=false sysctl.kernel.sched_util_clamp_min_rt_default=0"
+BASE="printk.devkmsg=on log_buf_len=16M sysctl.kernel.panic_on_oops=0 panic=5 android_arch_task_struct_size=1024 sched_proxy_exec=0 erofs.reserved_pages=64 restrict_cma_redirect=false sysctl.kernel.sched_util_clamp_min_rt_default=0"
 # fw_devlink=on, 6.6's default. 6.18's is "rpm": every supplier the DT names (clock controllers, IOMMUs,
 # the CoreSight graph) is also kept runtime-active for as long as a consumer is. The phone's DT and its
 # 6.6 drivers were made for "on". With "rpm" a consumer that never idles can keep a clock controller, and
