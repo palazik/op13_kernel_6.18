@@ -1062,6 +1062,29 @@ EDITS = [
     ("waker_identify/waker_identify.c",
      "\tnew_node = kzalloc(sizeof(*new_node), GFP_ATOMIC);\n",
      "\tnew_node = kzalloc(sizeof(*new_node), GFP_KERNEL);\t/* op13: scripts/oplus_fix.py */\n"),
+    # IPA registers at most 15 mobile-data interfaces with the modem's multiplexer; ColorOS 17 sets up
+    # more (rmnet_data0..16, r_rmnet_data0..3) and those past the 15th were refused (JlANBA 24db634)
+    ("ipa_v3/rmnet_ipa.c",
+     "#define MAX_NUM_OF_MUX_CHANNEL  15 /* max mux channels */\n",
+     "#define MAX_NUM_OF_MUX_CHANNEL  32 /* max mux channels; op13: was 15 (scripts/oplus_fix.py) */\n"),
+    # midas looks the process' main thread up by number and reads its name unchecked, after the RCU
+    # read section: a NULL pointer in a PID namespace (containers) or when it is not found. The group
+    # leader is that thread (Goldzxcbug/pad2p_kernel_6.18 a48f4c1)
+    ("midas/v1_gki/midas_ioctl.c",
+     "\t\trcu_read_lock();\n"
+     "\t\ttask = find_task_by_vpid(midas_mmap_buf.entrys[i].id[ID_TGID]);\n"
+     "\t\trcu_read_unlock();\n"
+     "\t\tstrncpy(midas_mmap_buf.entrys[i].tgid_name, task->comm, TASK_COMM_LEN);\n",
+     "\t\trcu_read_lock();\n"
+     "\t\ttask = p->group_leader;\t/* op13: scripts/oplus_fix.py */\n"
+     "\t\tstrncpy(midas_mmap_buf.entrys[i].tgid_name, task->comm, TASK_COMM_LEN);\n"
+     "\t\trcu_read_unlock();\n"),
+    # UFCS' state machine thread waits for the next charger, maybe for days: uninterruptible, it
+    # counted as load and as a hung task. TASK_IDLE is the same wait without either
+    # (Goldzxcbug/pad2p_kernel_6.18)
+    ("ufcs/ufcs_policy_engine.c",
+     "\t\twait_event(class->sm_wq, class->sm_task_wakeup);\n",
+     "\t\twait_event_idle(class->sm_wq, class->sm_task_wakeup);\t/* op13: scripts/oplus_fix.py */\n"),
 ]
 
 
