@@ -162,6 +162,25 @@ EDITS = [
      "\t\tif (IS_ERR(drvdata->pclk))\n"
      "\t\t\treturn -ENODEV;\n"
      "\t}\n"),
+    # STM has the same probe (JlANBA/op13_kernel_6.18 ec28848)
+    ("drivers/hwtracing/coresight/coresight-stm.c",
+     "\tdrvdata->pclk = coresight_get_enable_apb_pclk(dev);\n"
+     "\tif (IS_ERR(drvdata->pclk))\n"
+     "\t\treturn -ENODEV;\n",
+     "\tif (dev_is_platform(dev)) {\t/* op13: AMBA bus already manages pcdev->pclk (qdss) */\n"
+     "\t\tdrvdata->pclk = coresight_get_enable_apb_pclk(dev);\n"
+     "\t\tif (IS_ERR(drvdata->pclk))\n"
+     "\t\t\treturn -ENODEV;\n"
+     "\t}\n"),
+    # Qualcomm's SCMI vendor protocol asks for a 128-byte reply. 6.18's mailbox transport carries at
+    # most 104 (SCMI_SHMEM_MAX_PAYLOAD_SIZE; 6.6: 128) and xfer_get_init() refuses more with -ERANGE,
+    # so every message to the CPUCP failed before it was sent: "qcom,memlat: Failed to configure common
+    # events: -34", and with it memlat's CPUCP monitors, c1dcvs, the LLCC heuristics, MPAM and the PMU
+    # map. 0 is the transport's own maximum, as c1dcvs_vendor.c here already asks for; the largest
+    # message these drivers send is 88 bytes (walunt236/op13_kernel_6.18 3701d34)
+    ("drivers/firmware/arm_scmi/qcom_scmi_vendor.c",
+     "#define\tSCMI_MAX_TX_RX_SIZE\t\t128\n",
+     "#define\tSCMI_MAX_TX_RX_SIZE\t\t0\t/* op13: the transport's maximum (scripts/soc_fix.py) */\n"),
     # The rails' boot votes go once every consumer has bound (their sync_state(); it never came before
     # tools/prep_common.sh's nvmem cell fix), except three: JlANBA released them all on a OnePlus 13
     # and the phone crashed; with GFX, MXC and L11B kept and the rest released it runs, and
