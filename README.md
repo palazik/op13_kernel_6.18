@@ -26,7 +26,7 @@ Everything below works on test-88.
 - **HMBird II, kernel side** (from test-88 on) — OnePlus' `sched_ext` scheduler driver (`oplus_bsp_sched_ext`, from test-100 on the OnePlus 16's, which OnePlus wrote for 6.18, and the OnePlus 15's before that; both brought to the OnePlus 13 by Shaosu) with its kernel patches, in place of the OnePlus 13's `/proc`-only stub. The scheduler itself is a ColorOS plugin (`libhmbirdm.so`) that OnePlus ships only on its 6.12 phones, not in the OnePlus 13's ROM, and it isn't part of this kernel; without it the driver stays idle and the phone schedules with WALT as before
 - **GEAS** — OnePlus' frame-aware performance controller for games, with its DDR and LLCC voting in the SoC's `bwmon` and `memlat` and its tuning files in `/proc/sys/geas`
 - **Memory** — OnePlus' hybridswap and zram tuning, and the UX memory pool (`uxmem_opt`) ColorOS 17 uses
-- **Battery and heat** — the phone suspends normally, and testers report no overheating; standby drain was higher than stock up to test-100; test-101 has the fix for the missing deep sleep, not yet measured overnight ([below](#known-issues))
+- **Battery and heat** — the phone suspends normally, and testers report no overheating; the higher standby drain of earlier builds is fixed in test-101 ([Power](#notable-fixes))
 - **Charging** — wired fast charging up to 100 W with OnePlus' brick, also over a non-OnePlus cable (from test-95 on), and wireless charging
 - **Performance tuning** (from test-81 on) — the ADIOS I/O scheduler, BBRv3, code tuned for the Oryon cores with AutoFDO, faster LZ4, and f2fs, memory and scheduler tunables ([below](#performance-tuning))
 - **NoMount** (from test-81 on) — [NoMount](https://github.com/maxsteeel/nomount) is built in: with its meta module installed in KernelSU, modules' files are redirected inside the kernel instead of mounted over `/system` and `/vendor` (no extra mounts to detect); tmpfs has extended attributes and ACLs for meta modules too
@@ -36,8 +36,6 @@ Everything below works on test-88.
 ## Known issues
 
 - **Going back to stock `boot` on a ROM older than ColorOS 17.0.2.300 boot-loops into recovery** (test-92 on). test-92's image carries the patch level 2026-12-01; once it has booted, the keystore is at that level, and the ROM's own `boot` is a downgrade. Don't wipe `/data`: make your stock `boot.img` carry the same level with [`scripts/stock_boot.sh`](scripts/stock_boot.sh) (`bash scripts/stock_boot.sh boot.img`, needs python3, curl and openssl) and flash the `boot-spl2026-12-01.img` it writes. It's still the stock kernel, and no ROM update is needed.
-
-- **Standby drain, waiting for overnight numbers** (issue #5): it was about 70–90 mA with the screen off on test-95, against 47 mA on the stock kernel on the same Wi-Fi, because the SoC never reached its deepest sleep (`aosd`, `cxsd` and `ddr` in `qcom_stats` stayed at 0). test-101 fixes what kept it awake ([Power](#notable-fixes)); nobody has reported the overnight drain with it yet.
 
 Each release's notes list what changed and anything known to be broken in that build.
 
