@@ -68,6 +68,17 @@ if ! grep -q 'k618: the old netlink checks' $SE; then
 	echo "netlink extended permissions off"
 fi
 
+# firmware, kexec, policy and certificate loads are not checked, as on 6.6 (only module_load is). 6.18
+# asks the policy for system { firmware_load ... }: one written for 6.6 may not know the permission,
+# and then no driver gets its firmware (ColorOS 16.0.7 on a OnePlus Pad 2 Pro: "avc: denied
+# { firmware_load }"; Goldzxcbug/pad2p_kernel_6.18 f43fe06)
+SH=$C/security/selinux/hooks.c
+if ! grep -q 'op13: only modules' $SH; then
+	perl -0pi -e 's|(static int selinux_kernel_load_from_file\(struct file \*file, u32 requested\)\n\{\n.*?\n\tint rc;\n\n)|$1\t/* op13: only modules, as on 6.6 (tools/prep_common.sh) */\n\tif (requested != SYSTEM__MODULE_LOAD)\n\t\treturn 0;\n\n|s' $SH
+	grep -q 'op13: only modules' $SH || { echo "selinux kernel loads: edit failed"; exit 1; }
+	echo "selinux: only module loads checked"
+fi
+
 # Android's netlink route permissions, back: android15-6.6 had "ANDROID: selinux: modify RTM_GETLINK
 # permission" and "... RTM_GETNEIGH permission": a policy built with Android's netlink flags (config
 # bits 31 and 30, set by Android's libsepol) has RTM_GETLINK checked as nlmsg_readpriv and
