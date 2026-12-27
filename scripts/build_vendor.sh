@@ -521,6 +521,9 @@ vendor/oplus/kernel/charger/v2/charger_ic/oplus_hal_adsp.c|op13_fw_usb_type(resp
 vendor/qcom/opensource/wlan/qcacld-3.0/core/hdd/inc/wlan_hdd_main.h|the wdev's wiphy, 6.7+ (scripts/oplus_fix.py)
 vendor/qcom/opensource/dataipa/drivers/platform/msm/gsi/gsi.c|an error, not BUG() (scripts/oplus_fix.py)
 vendor/oplus/kernel/dfr/common/shutdown_detect/shutdown_detect.c|!bdev->bd_inode
+vendor/oplus/kernel/ipc/binder_sysfs.c|CMD_SET_ASYNC_BINDER_UX
+vendor/oplus/kernel/charger/v2/mms/oplus_mms_gauge.c|if (rc < 0 && rc != -ENOTSUPP)	/* op13
+vendor/oplus/kernel/cpu/waker_identify/waker_identify.c|GFP_KERNEL);	/* op13
 FIXES
 [ -z "$fixbad" ] || { echo "build_vendor: a OnePlus 13 driver fix did not land (above)"; exit 1; }
 echo "build_vendor: fix check: the OnePlus 13 tree has its driver fixes"

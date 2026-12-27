@@ -1012,6 +1012,56 @@ EDITS = [
      "\tdev_map_file.f_flags = O_DSYNC | __O_SYNC | O_NOATIME;\n"
      "\tdev_map_file.f_inode = bdev->bd_mapping->host;\n",
      "bdev_file_open_by_dev(dev, BLK_OPEN_READ | BLK_OPEN_WRITE | BLK_OPEN_EXCL, THIS_MODULE, NULL)"),
+    # ColorOS 17 sets a thread's async binder UX with an ioctl on /proc/oplus_binder/ux_flag, which the
+    # OnePlus 13's 6.6 sources don't have yet: ENOTTY, over and over in the log. From the OnePlus 16's
+    # (SM8975, ColorOS 17) ipc/binder_sysfs.c (JlANBA/op13_kernel_6.18 ddb6676)
+    ("ipc/binder_sysfs.c",
+     "static const struct proc_ops proc_binder_async_ux_flag_fops = {\n"
+     "\t.proc_write\t\t= proc_async_ux_flag_write,\n"
+     "\t.proc_read\t\t= proc_async_ux_flag_read,\n",
+     "/* op13: the OnePlus 16's ioctl (scripts/oplus_fix.py) */\n"
+     "#include <linux/compat.h>\n"
+     "#define ASYNC_UX_MAGIC 0x7A69\n"
+     "#define CMD_SET_ASYNC_BINDER_UX _IOW(ASYNC_UX_MAGIC, 0, int[2])\n\n"
+     "static long proc_async_ux_flag_ioctl(struct file *file, unsigned int cmd, unsigned long arg)\n"
+     "{\n"
+     "\tint write_param[2];\n\n"
+     "\tif (cmd != CMD_SET_ASYNC_BINDER_UX)\n"
+     "\t\treturn -ENOTTY;\n"
+     "\tif (copy_from_user(write_param, (void __user *)arg, sizeof(write_param)))\n"
+     "\t\treturn -EFAULT;\n"
+     "\tset_task_async_ux_enable(write_param[0], write_param[1]);\n"
+     "\treturn 0;\n"
+     "}\n\n"
+     "#ifdef CONFIG_COMPAT\n"
+     "static long proc_async_ux_flag_compat_ioctl(struct file *file, unsigned int cmd, unsigned long arg)\n"
+     "{\n"
+     "\treturn proc_async_ux_flag_ioctl(file, cmd, (unsigned long)compat_ptr(arg));\n"
+     "}\n"
+     "#endif\n\n"
+     "static const struct proc_ops proc_binder_async_ux_flag_fops = {\n"
+     "\t.proc_ioctl\t\t= proc_async_ux_flag_ioctl,\n"
+     "#ifdef CONFIG_COMPAT\n"
+     "\t.proc_compat_ioctl\t= proc_async_ux_flag_compat_ioctl,\n"
+     "#endif\n"
+     "\t.proc_write\t\t= proc_async_ux_flag_write,\n"
+     "\t.proc_read\t\t= proc_async_ux_flag_read,\n",
+     "CMD_SET_ASYNC_BINDER_UX"),
+    # the OnePlus 13's gauge chip has neither function: -ENOTSUPP is the expected answer, logged as an
+    # error three times every 10 seconds (JlANBA/op13_kernel_6.18 8d20c32, ec28848)
+    ("mms/oplus_mms_gauge.c",
+     "\t\tchg_err(\"can't get gauge type, rc=%d\\n\", rc);\n",
+     "\t\tif (rc != -ENOTSUPP)\t/* op13: scripts/oplus_fix.py */\n"
+     "\t\t\tchg_err(\"can't get gauge type, rc=%d\\n\", rc);\n"),
+    ("mms/oplus_mms_gauge.c",
+     "\tif (rc < 0)\n\t\tchg_err(\"set gauge plugin status err, rc=%d\\n\", rc);\n",
+     "\tif (rc < 0 && rc != -ENOTSUPP)\t/* op13: scripts/oplus_fix.py */\n"
+     "\t\tchg_err(\"set gauge plugin status err, rc=%d\\n\", rc);\n"),
+    # a 16 KB allocation in a proc write, which can sleep: GFP_ATOMIC fails when memory is fragmented
+    # (JlANBA/op13_kernel_6.18 ec28848)
+    ("waker_identify/waker_identify.c",
+     "\tnew_node = kzalloc(sizeof(*new_node), GFP_ATOMIC);\n",
+     "\tnew_node = kzalloc(sizeof(*new_node), GFP_KERNEL);\t/* op13: scripts/oplus_fix.py */\n"),
 ]
 
 
