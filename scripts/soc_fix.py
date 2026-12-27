@@ -162,6 +162,16 @@ EDITS = [
      "\t\tif (IS_ERR(drvdata->pclk))\n"
      "\t\t\treturn -ENODEV;\n"
      "\t}\n"),
+    # STM has the same probe (JlANBA/op13_kernel_6.18 ec28848)
+    ("drivers/hwtracing/coresight/coresight-stm.c",
+     "\tdrvdata->pclk = coresight_get_enable_apb_pclk(dev);\n"
+     "\tif (IS_ERR(drvdata->pclk))\n"
+     "\t\treturn -ENODEV;\n",
+     "\tif (dev_is_platform(dev)) {\t/* op13: AMBA bus already manages pcdev->pclk (qdss) */\n"
+     "\t\tdrvdata->pclk = coresight_get_enable_apb_pclk(dev);\n"
+     "\t\tif (IS_ERR(drvdata->pclk))\n"
+     "\t\t\treturn -ENODEV;\n"
+     "\t}\n"),
     # The rails' boot votes go once every consumer has bound (their sync_state(); it never came before
     # tools/prep_common.sh's nvmem cell fix), except three: JlANBA released them all on a OnePlus 13
     # and the phone crashed; with GFX, MXC and L11B kept and the rest released it runs, and
