@@ -141,6 +141,48 @@ EDITS = [
      "\tif (sc->flags & ALWAYS_ON)\n\t\tsc->pd.flags |= GENPD_FLAG_ALWAYS_ON;\n",
      "\tsc->pd.flags |= GENPD_FLAG_NO_STAY_ON;\t/* op13: 6.18's stay_on */\n"
      "\tif (sc->flags & ALWAYS_ON)\n\t\tsc->pd.flags |= GENPD_FLAG_ALWAYS_ON;\n"),
+    # CoreSight AMBA dynamic funnel/replicator: amba_pm_runtime_suspend/resume already manages
+    # pcdev->pclk (shared qdss clock). Calling coresight_get_enable_apb_pclk() for AMBA devices
+    # in shared probe() caused double clk_disable_unprepare(qdss) WARN floods on every suspend.
+    ("drivers/hwtracing/coresight/coresight-funnel.c",
+     "\tdrvdata->pclk = coresight_get_enable_apb_pclk(dev);\n"
+     "\tif (IS_ERR(drvdata->pclk))\n"
+     "\t\treturn -ENODEV;\n",
+     "\tif (dev_is_platform(dev)) {\t/* op13: AMBA bus already manages pcdev->pclk (qdss) */\n"
+     "\t\tdrvdata->pclk = coresight_get_enable_apb_pclk(dev);\n"
+     "\t\tif (IS_ERR(drvdata->pclk))\n"
+     "\t\t\treturn -ENODEV;\n"
+     "\t}\n"),
+    ("drivers/hwtracing/coresight/coresight-replicator.c",
+     "\tdrvdata->pclk = coresight_get_enable_apb_pclk(dev);\n"
+     "\tif (IS_ERR(drvdata->pclk))\n"
+     "\t\treturn -ENODEV;\n",
+     "\tif (dev_is_platform(dev)) {\t/* op13: AMBA bus already manages pcdev->pclk (qdss) */\n"
+     "\t\tdrvdata->pclk = coresight_get_enable_apb_pclk(dev);\n"
+     "\t\tif (IS_ERR(drvdata->pclk))\n"
+     "\t\t\treturn -ENODEV;\n"
+     "\t}\n"),
+    # The rails' boot votes go once every consumer has bound (their sync_state(); it never came before
+    # tools/prep_common.sh's nvmem cell fix), except three: JlANBA released them all on a OnePlus 13
+    # and the phone crashed; with GFX, MXC and L11B kept and the rest released it runs, and
+    # aosd/cxsd/ddr count (issue #5). Which of the three it was isn't known. No OnePlus panel lists
+    # L11B among its supplies, so nothing but this vote holds it
+    ("drivers/regulator/rpmh-regulator.c",
+     "static struct platform_driver rpmh_regulator_driver = {\n",
+     "/* op13: three rails keep their boot vote (scripts/soc_fix.py) */\n"
+     "static void op13_rpmh_regulator_sync_state(struct device *dev)\n"
+     "{\n"
+     "\tstatic const char * const keep[] = { \"gfx.lvl\", \"mxc.lvl\", \"ldob11\" };\n"
+     "\tconst char *name;\n\n"
+     "\tif (!of_property_read_string(dev->of_node, \"qcom,resource-name\", &name) &&\n"
+     "\t    match_string(keep, ARRAY_SIZE(keep), name) >= 0)\n"
+     "\t\treturn;\n\n"
+     "\tregulator_proxy_consumer_sync_state(dev);\n"
+     "}\n\n"
+     "static struct platform_driver rpmh_regulator_driver = {\n"),
+    ("drivers/regulator/rpmh-regulator.c",
+     "\t\t.sync_state\t= regulator_proxy_consumer_sync_state,\n",
+     "\t\t.sync_state\t= op13_rpmh_regulator_sync_state,\n"),
     # OnePlus' haptics driver turns every dev_dbg() into dev_err(): over a thousand lines in the
     # kernel log every few minutes of vibration (JlANBA/op13_kernel_6.18 9dcbdbb)
     ("drivers/input/misc/qcom-hv-haptics.c",

@@ -37,6 +37,21 @@ if grep -qE '^[[:space:]]*-Zomit-(crate|impl)-disambiguators=y \\$' $MK; then
 fi
 if grep -q 'Zomit-.*disambiguators' $MK; then echo "rustc options: edit failed"; exit 1; fi
 
+# an nvmem cell whose bits run past its reg is accepted, as 6.6 does. The OnePlus 13's DT has one:
+# sm1510_present@5d in the PMK8550's sdam@7000, bits <5 5> in a one-byte reg. 6.18 answers it with
+# -EINVAL, which fails the whole SDAM, and what reads its other cell (ocp-log@76) waits for it forever:
+# OnePlus' OCP log and qcom,regulator-ocp-notifier, a consumer of nearly every rail. So no rail ever
+# got its sync_state(), and the votes that keep CX, MX, MMCX and others up for the boot stayed for good:
+# the SoC never reached its deep sleep states (issue #5; JlANBA found the notifier waiting).
+# nvmem_cell_info_to_nvmem_cell_entry_nodup() widens such a cell to the bytes its bits need, here and in
+# 6.6; a cell that starts past its reg or has no bits is still refused
+NV=$C/drivers/nvmem/core.c
+if ! grep -q 'op13: bits past reg' $NV; then
+	perl -0pi -e 's/(\t\t\tif \(info\.bit_offset >= BITS_PER_BYTE \* info\.bytes \|\|\n)\t\t\t    info\.nbits < 1 \|\|\n\t\t\t    info\.bit_offset \+ info\.nbits > BITS_PER_BYTE \* info\.bytes\) \{\n/\t\t\t\/* op13: bits past reg widen the cell, as on 6.6 *\/\n$1\t\t\t    info.nbits < 1) {\n/' $NV
+	grep -q 'op13: bits past reg' $NV || { echo "nvmem cell bits: edit failed"; exit 1; }
+	echo "nvmem: a cell's bits may run past its reg"
+fi
+
 # a thermal zone without a sensor in the vendor DT is skipped instead of failing the whole parse
 TO=$C/drivers/thermal/thermal_of.c
 if ! grep -q 'k618: a zone without a sensor' $TO; then
