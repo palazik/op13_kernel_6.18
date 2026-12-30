@@ -6,7 +6,7 @@ From walunt236/op13_kernel_6.18 (opt/apply_inject.py), on 6.18.67:
 - ADIOS (I/O scheduler) and BBRv3 (TCP congestion control), and later kernels' fast paths backported
   to 6.18.67 (folio_zero_user, CONT_PTE vmap, MGLRU, page freeing, pipe, poll, pid, namei, file locks,
   bio cache, zs_free, AccECN), perf/patches and perf/backports
-- memcomp in place of zram (OP13_MEMCOMP=1; experimental), perf/memcomp
+- memcomp in place of zram (OP13_MEMCOMP=1, the default), perf/memcomp
 - SLUB per-CPU sheaves for the hot caches, and Oryon as BBML2 without TLB conflict aborts
 - code generation for the OnePlus 13's Oryon cores (-mcpu=oryon-1), -O3 on the hot
   paths of the kernel and of 17 vendor modules, 16-byte function alignment, AutoFDO without
@@ -566,11 +566,12 @@ def bbml2():
 # Reclaimed anonymous and shmem pages compressed into zsmalloc and mapped back through a swap entry
 # type of their own, with no block device: in place of zram (perf/memcomp/gki.conf turns zram off,
 # env.sh's mods_drop leaves out OnePlus' zram modules). nakixii's series ported to 6.18 with Android's
-# vendor hooks, a reclaim policy in place of OnePlus' zram_opt, a direct LZ4 path and cold-page LZ4HC
-# recompression. Experimental: off unless asked for. In walunt236's order: after the fault retry,
-# before the backports
+# vendor hooks, a reclaim policy in place of OnePlus' zram_opt, a direct LZ4 path, faults under the VMA's
+# lock and defaults by the phone's RAM: JlANBA's set (on in every release of theirs, and on here since
+# test-103), without walunt236's cold-page recompression, dictionary and dedup. In walunt236's order:
+# after the fault retry, before the backports
 def memcomp():
-    if os.environ.get("OP13_MEMCOMP", "0") != "1":
+    if os.environ.get("OP13_MEMCOMP", "1") != "1":
         return
     patches("memcomp")
     if "\nconfig MEMCOMP\n" not in read("mm/Kconfig"):
