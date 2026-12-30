@@ -3178,9 +3178,9 @@ index accd276..413950b 100644
  
 +	tcp_set_ecn_low_from_dst(sk, dst);
 +
- 	if (ca_key != TCP_CA_UNSPEC) {
- 		const struct tcp_congestion_ops *ca;
+ 	icsk->icsk_ca_initialized = 0;
  
+ 	if (ca_key != TCP_CA_UNSPEC) {
 diff --git a/net/ipv4/tcp_output.c b/net/ipv4/tcp_output.c
 index 3c7143d..3a5de36 100644
 --- a/net/ipv4/tcp_output.c
