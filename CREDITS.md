@@ -8,7 +8,7 @@ This port stands on other people's work. The test number says from which build o
 
 **Performance tuning** ([`perf/`](perf), [`tools/perf_tune.py`](tools/perf_tune.py))
 - Its configuration, source changes, AutoFDO profile and NEON LZ4
-- The backports of later kernels' fast paths, SLUB sheaves (later for every kmalloc cache), BBML2 on Oryon, memcomp on 6.18 (on by default from test-103), DAMON off, and the modules left out
+- The backports of later kernels' fast paths, SLUB sheaves (later for every kmalloc cache), BBML2 on Oryon, memcomp, DAMON off, and the modules left out
 - The page-fault retry and `madvise` under the per-VMA lock; page references without an RCU section (test-102)
 - Hash tables' addresses and masks as constants in the code (inodes, mounts, futexes, POSIX timers, IP IDs), a per-CPU cache of 64 KB pages with compaction aiming at them, and no folio allocated for the faults ART's garbage collector handles itself (test-103)
 - Hot text on a 64 KB boundary, later a 2 MB one; the bootloader's `nohugevmalloc` and `stack_depot_disable=off` ignored
@@ -41,7 +41,6 @@ This port stands on other people's work. The test number says from which build o
 - The ColorOS 17.0.2.300 boot fix: the modem's disabled memory region (test-96)
 - The Wi-Fi hotspot channel-switch panic (test-96)
 - The `mm_osvelte` panic: Rust ashmem (test-91)
-- memcomp for daily use: which of its patches, and its defaults by the phone's RAM (test-103)
 - More than 15 mobile-data interfaces, and ColorOS 17's async binder call (test-102)
 - The haptics, `smcinvoke` (test-98) and battery gauge (test-102) log messages; `waker_identify`'s allocation (test-102)
 
@@ -74,6 +73,5 @@ The OnePlus Pad 2 Pro port of this kernel. From it, all in test-102:
 - **[maxsteeel/nomount](https://github.com/maxsteeel/nomount)** — NoMount.
 - **[aerath-stuff/fgetpriority](https://github.com/aerath-stuff/fgetpriority)** — fgetpriority.
 - **[firelzrd/adios](https://github.com/firelzrd/adios)** (Masahito Suzuki) — the ADIOS I/O scheduler.
-- **[nakixii/linux](https://github.com/nakixii/linux)** — memcomp, reclaimed memory kept compressed in RAM without a swap device.
 - **[google/bbr](https://github.com/google/bbr)** — BBRv3.
 - **[osm0sis/AnyKernel3](https://github.com/osm0sis/AnyKernel3)** — the flashable zip's installer, with its arm64 tools ([Magisk](https://github.com/topjohnwu/Magisk)'s `magiskboot` and others).

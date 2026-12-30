@@ -58,10 +58,10 @@ $C/scripts/config --file "$O/.config" $args -d STATIC_USERMODEHELPER \
 # The performance tuning's configuration (perf/gki.conf, OP13_PERF=1, the default)
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 PERF=${OP13_PERF:-1}
-# memcomp (OP13_MEMCOMP=1, the default with the tuning; perf/memcomp): no zram, so perf/gki.conf's zram switches cannot take: set
+# memcomp (OP13_MEMCOMP=1, perf/memcomp): no zram, so perf/gki.conf's zram switches cannot take: set
 # and checked without them, and perf/memcomp/gki.conf after it
 PCONF=$ROOT/perf/gki.conf
-if [ "${OP13_MEMCOMP:-$PERF}" = 1 ]; then
+if [ "${OP13_MEMCOMP:-0}" = 1 ]; then
 	[ "$PERF" = 1 ] || { echo "config_gki: memcomp comes with the performance tuning (OP13_PERF=1)"; exit 1; }
 	PCONF=$O/../perf-gki.memcomp.conf
 	{ grep -vE '^[[:space:]]*-[-a-z]+[[:space:]]+ZRAM_' "$ROOT/perf/gki.conf"; cat "$ROOT/perf/memcomp/gki.conf"; } > "$PCONF"
@@ -99,4 +99,4 @@ for c in HWMON CORESIGHT; do
 	grep -q "^# CONFIG_$c is not set" "$O/.config" || { echo "config_gki: CONFIG_$c still on"; exit 1; }
 done
 grep -q '^CONFIG_PID_IN_CONTEXTIDR=y' "$O/.config" || { echo "config_gki: CONFIG_PID_IN_CONTEXTIDR did not take"; exit 1; }
-echo "config_gki: ok ($(grep '^CONFIG_MODULE_SIG_HASH' "$O/.config")$([ "$PERF" = 1 ] && echo ", perf/gki.conf: $(grep -cvE '^[[:space:]]*(#|$)' "$ROOT/perf/gki.conf") switches")$([ "${OP13_MEMCOMP:-$PERF}" = 1 ] && echo ", memcomp"))"
+echo "config_gki: ok ($(grep '^CONFIG_MODULE_SIG_HASH' "$O/.config")$([ "$PERF" = 1 ] && echo ", perf/gki.conf: $(grep -cvE '^[[:space:]]*(#|$)' "$ROOT/perf/gki.conf") switches")$([ "${OP13_MEMCOMP:-0}" = 1 ] && echo ", memcomp"))"

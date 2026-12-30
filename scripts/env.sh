@@ -47,11 +47,11 @@ if [ "${OP13_PERF:-1}" = 1 ]; then AFDO=(CLANG_AUTOFDO_PROFILE="$ROOT/perf/kerne
 # The options build_soc.sh sets on beyond sun_perf (out/soc-forced-opts.txt) are left out too: they are
 # there to build the SoC modules the phone loads, and the code built against the SoC from outside
 # sees sun_perf's configuration as before (one of them, tmecom, cost securemsm's link: test-26).
-# mods_drop: the modules left out (device/op13/mods-drop.txt; with memcomp, OP13_MEMCOMP=1, the default, also
+# mods_drop: the modules left out (device/op13/mods-drop.txt; with memcomp, OP13_MEMCOMP=1, also
 # perf/memcomp/mods-drop.txt), by name
 mods_drop() {
 	local f=("$ROOT/device/op13/mods-drop.txt")
-	[ "${OP13_MEMCOMP:-${OP13_PERF:-1}}" = 1 ] && f+=("$ROOT/perf/memcomp/mods-drop.txt")
+	[ "${OP13_MEMCOMP:-0}" = 1 ] && f+=("$ROOT/perf/memcomp/mods-drop.txt")
 	cat "${f[@]}" | grep -vE '^[[:space:]]*(#|$)' | tr '\n' ' '
 }
 
