@@ -249,6 +249,24 @@ EDITS = [
      "\t/* op13: version 0 and no dcvs_profile_addr, as the OnePlus 13's own KGSL sends it: version 1\n"
      "\t * announces the SM8850 layout with dcvs_profile_addr, which its GMU firmware does not have */\n"
      "\t(void)md;\n"),
+    # KGSL sets the GPU's frequency here (host_based_dcvs), not the GMU as on the OnePlus 15, but the
+    # first boot of the GMU still asked it for its tuning values. The OnePlus 13's firmware does not know
+    # the request (HFI error 8/1345): a GPU fault, a 5.7 MB snapshot and a cold reset on every boot.
+    # Neither read nor written then (walunt236/op13_kernel_6.18 9241695)
+    ("graphics-kernel/adreno_gen8_hwsched_hfi.c",
+     "\tu32 total_dwords;\n\tu32 hdr_size_in_dwords = 2;\n\tint ret;\n\n"
+     "\tret = CMD_MSG_HDR(cmd, H2F_MSG_GET_VALUE);\n",
+     "\tu32 total_dwords;\n\tu32 hdr_size_in_dwords = 2;\n\tint ret;\n\n"
+     "\t/* op13: only with GMU based DCVS (scripts/tp_op13_fix.py) */\n"
+     "\tif (KGSL_DEVICE(adreno_dev)->host_based_dcvs)\n\t\treturn;\n\n"
+     "\tret = CMD_MSG_HDR(cmd, H2F_MSG_GET_VALUE);\n"),
+    ("graphics-kernel/adreno_gen8_hwsched_hfi.c",
+     "\tu32 data = GPU_DCVS_TUNING_INVALID_VALUE;\n\n"
+     "\tret = gen8_hwsched_hfi_set_tunables(",
+     "\tu32 data = GPU_DCVS_TUNING_INVALID_VALUE;\n\n"
+     "\t/* op13: only with GMU based DCVS (scripts/tp_op13_fix.py) */\n"
+     "\tif (KGSL_DEVICE(adreno_dev)->host_based_dcvs)\n\t\treturn;\n\n"
+     "\tret = gen8_hwsched_hfi_set_tunables("),
 ]
 
 
