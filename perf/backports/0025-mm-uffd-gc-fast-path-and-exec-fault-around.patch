@@ -1,0 +1,65 @@
+From: whats_up <123578293+walunt236@users.noreply.github.com>
+Subject: [PATCH] mm/uffd: no folio for a write fault userfaultfd handles; no wake with SIGBUS; 128 KB around code faults
+
+The parts of walunt236/op13_kernel_6.18's 0061 (mm/uffd: M36 bpf_fault) that need no BPF engine.
+
+diff --git a/fs/userfaultfd.c b/fs/userfaultfd.c
+--- a/fs/userfaultfd.c
++++ b/fs/userfaultfd.c
+@@ -1212,6 +1212,13 @@
+ 	bool need_wakeup;
+ 
+ 	/*
++	 * op13: with UFFD_FEATURE_SIGBUS handle_userfault() never queues a waiter,
++	 * and the features are set once: nobody to wake.
++	 */
++	if (ctx->features & UFFD_FEATURE_SIGBUS)
++		return;
++
++	/*
+ 	 * To be sure waitqueue_active() is not reordered by the CPU
+ 	 * before the pagetable update, use an explicit SMP memory
+ 	 * barrier here. PT lock release or mmap_read_unlock(mm) still
+diff --git a/mm/memory.c b/mm/memory.c
+--- a/mm/memory.c
++++ b/mm/memory.c
+@@ -5327,6 +5327,28 @@
+ 		goto setpte;
+ 	}
+ 
++	/*
++	 * op13: a write fault that userfaultfd will handle (ART's compacting GC
++	 * takes them all the time) is handed over before a folio is allocated and
++	 * zeroed, only to be freed again below.
++	 */
++	if (unlikely(userfaultfd_missing(vma))) {
++		vmf->pte = pte_offset_map_lock(vma->vm_mm, vmf->pmd,
++					       vmf->address, &vmf->ptl);
++		if (!vmf->pte)
++			return 0;
++		if (vmf_pte_changed(vmf)) {
++			update_mmu_tlb(vma, vmf->address, vmf->pte);
++			pte_unmap_unlock(vmf->pte, vmf->ptl);
++			return 0;
++		}
++		ret = check_stable_address_space(vma->vm_mm);
++		pte_unmap_unlock(vmf->pte, vmf->ptl);
++		if (ret)
++			return ret;
++		return handle_userfault(vmf, VM_UFFD_MISSING);
++	}
++
+ 	/* Allocate our own private page. */
+ 	ret = vmf_anon_prepare(vmf);
+ 	if (ret)
+@@ -5829,6 +5851,10 @@
+ 
+ 	trace_android_vh_do_fault_around(vmf, &nr_pages);
+ 
++	/* op13: 128 KB around a code fault, two contiguous-PTE ranges */
++	if ((vmf->vma->vm_flags & VM_EXEC) && nr_pages >= 2 && nr_pages < 32)
++		nr_pages = 32;
++
+ 	/*
+ 	 * Fault occurred in the padding region. There are no file-cache pages
+ 	 * to map in this region, so skip fault-around.

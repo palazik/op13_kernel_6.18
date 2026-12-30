@@ -10,12 +10,14 @@ This port stands on other people's work. The test number says from which build o
 - Its configuration, source changes, AutoFDO profile and NEON LZ4
 - The backports of later kernels' fast paths, SLUB sheaves (later for every kmalloc cache), BBML2 on Oryon, memcomp, DAMON off, and the modules left out
 - The page-fault retry and `madvise` under the per-VMA lock; page references without an RCU section (test-102)
+- Hash tables' addresses and masks as constants in the code (inodes, mounts, futexes, POSIX timers, IP IDs), a per-CPU cache of 64 KB pages with compaction aiming at them, and no folio allocated for the faults ART's garbage collector handles itself (test-103)
 - Hot text on a 64 KB boundary, later a 2 MB one; the bootloader's `nohugevmalloc` and `stack_depot_disable=off` ignored
 - kCFI, KASAN, KFENCE, the software shadow call stack, the usercopy checks, and SLUB's freelist hardening and debug code off
 - binder's debug messages off the transaction path
 
 **Fixes**
 - The messages to the CPU's power and memory controller (CPUCP), which 6.18 refused (test-102)
+- 6.18.71's nvmem check that would have refused every access to the PMICs' memory; the GMU request that faulted the GPU at every boot; the CoreSight funnel's clock warnings at every wakeup (test-103)
 - The reboot panic (the Wi-Fi callback's kCFI type)
 - IPA's GSI channel-start timeout returned as an error instead of a panic
 - The slab allocator's bookkeeping no longer charged to apps (test-100)
