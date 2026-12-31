@@ -53,8 +53,9 @@ BASE="printk.devkmsg=on log_buf_len=16M sysctl.kernel.panic_on_oops=0 panic=5 an
 # the rails it votes for (MMCX, MX), on, and the CoreSight funnels follow every consumer of theirs
 # (issue #5: the SoC's sleep counters stay at 0, the funnels cycle many times a second)
 BASE="$BASE fw_devlink=on"
-# the performance tuning (OP13_PERF=1): hardware-tag KASAN and the usercopy checks off at boot
-if [ "${OP13_PERF:-1}" = 1 ]; then BASE="$BASE kasan=off hardened_usercopy=off"; fi
+# the performance tuning (OP13_PERF=1): hardware-tag KASAN, KFENCE's sampling and the usercopy checks off
+# at boot (all three are compiled in: Google's KMI)
+if [ "${OP13_PERF:-1}" = 1 ]; then BASE="$BASE kasan=off kfence.sample_interval=0 hardened_usercopy=off"; fi
 [ "$LOGGER" = 1 ] && BASE="$BASE $RAMOOPS"
 # With the logger (FULL, below): op13_deadline=60 -- no zygote after 60 s logs the boot's blocked
 # tasks (tools/prep_common.sh). panic=0 (after BASE's

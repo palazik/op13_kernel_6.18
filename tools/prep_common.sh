@@ -116,7 +116,7 @@ edit("ss/policydb.c", "\tif (p->allow_unknown)\n\t\tconfig |= ALLOW_UNKNOWN;\n",
      "\t\tconfig |= POLICYDB_CONFIG_ANDROID_NETLINK_ROUTE;\n"
      "\tif (p->android_netlink_getneigh)\n"
      "\t\tconfig |= POLICYDB_CONFIG_ANDROID_NETLINK_GETNEIGH;\n")
-# at the end: KernelSU reads status_page and status_lock, whose offsets stay
+# at the end: KernelSU's module reads status_page and status_lock, whose offsets stay
 edit("include/security.h", "\tstruct mutex policy_mutex;\n} __randomize_layout;\n",
      "\tstruct mutex policy_mutex;\n"
      "\tbool android_netlink_route;\t/* k618: Android's netlink flags (last: no offset moves) */\n"
@@ -1086,19 +1086,42 @@ if ! grep -q 'COMMAND_LINE_SIZE	4096' $CL; then
 	echo "command line size 4096"
 fi
 
-# KernelSU built in: the official one (tiann/KernelSU, src/KernelSU-LKM, scripts/fetch.sh: main's latest)
-# as drivers/kernelsu, the way its kernel/setup.sh adds it (a link, a Makefile line, its Kconfig in the
-# drivers menu); the link keeps KernelSU's own git tree, from which its Kbuild makes the version.
-# CONFIG_KSU: tools/config_gki.sh (walunt236/op13_kernel_6.18, opt/apply_inject.py)
-KSU_SRC=$ROOT/src/KernelSU-LKM/kernel
-[ -f "$KSU_SRC/Kbuild" ] || { echo "KernelSU: $KSU_SRC missing (scripts/fetch.sh)"; exit 1; }
-ln -sfn ../../KernelSU-LKM/kernel "$C/drivers/kernelsu"
-[ -f "$C/drivers/kernelsu/Kbuild" ] || { echo "KernelSU: drivers/kernelsu link broken"; exit 1; }
-grep -q 'kernelsu/' "$C/drivers/Makefile" || printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> "$C/drivers/Makefile"
-grep -q 'source "drivers/kernelsu/Kconfig"' "$C/drivers/Kconfig" \
-	|| sed -i '/^endmenu/i source "drivers/kernelsu/Kconfig"' "$C/drivers/Kconfig"
-[ "$(grep -c 'source "drivers/kernelsu/Kconfig"' "$C/drivers/Kconfig")" = 1 ] || { echo "KernelSU: Kconfig edit failed"; exit 1; }
-echo "KernelSU: $(git -C "$ROOT/src/KernelSU-LKM" describe --tags) ($(git -C "$ROOT/src/KernelSU-LKM" rev-parse --short HEAD)) built in as drivers/kernelsu"
+# Google's KMI (android17-6.18, tools/kmi_check.py): the port's own options may not move a field a module
+# built for Google's kernel reads. Root managers and mount helpers are such modules (KernelSU, NoMount,
+# SUSFS: none is built in), and they carry no symbol CRCs that would stop them from loading.
+# - MEMCG_V1 (ColorOS mounts the v1 memory cgroup) adds two task_struct fields in the middle; they take
+#   two of the reserved places instead
+# - arm64's TLB batch, a task_struct member, has a place only an SME erratum's workaround fills
+# - PREEMPT_RCU (rcu_read_lock_nesting and three more in task_struct, __rcu_read_lock()) goes with PREEMPT;
+#   the performance tuning's PREEMPT_LAZY gets it too
+if ! grep -q 'op13: KMI' "$C/include/linux/sched.h"; then
+	python3 -I - "$C" <<'PY2'
+import sys
+def edit(rel, *pairs):
+	p = f"{sys.argv[1]}/{rel}"; t = open(p).read()
+	for old, new in pairs:
+		assert t.count(old) == 1, f"KMI: {rel}: anchor {old[:60]!r}"
+		t = t.replace(old, new, 1)
+	open(p, "w").write(t)
+edit("include/linux/sched.h",
+     ("#ifdef CONFIG_MEMCG_V1\n\tunsigned\t\t\tin_user_fault:1;\n#endif\n", ""),
+     ("#ifdef CONFIG_MEMCG_V1\n\tstruct mem_cgroup\t\t*memcg_in_oom;\n#endif\n\n", ""),
+     ("\tstruct callback_head\t\tl1d_flush_kill;\n#endif\n\tANDROID_KABI_RESERVE(1);\n\tANDROID_KABI_RESERVE(2);\n"
+      "\tANDROID_KABI_RESERVE(3);\n\tANDROID_KABI_RESERVE(4);\n",
+      "\tstruct callback_head\t\tl1d_flush_kill;\n#endif\n\tANDROID_KABI_RESERVE(1);\n\tANDROID_KABI_RESERVE(2);\n"
+      "#ifdef CONFIG_MEMCG_V1\t/* op13: KMI: here, not in the middle */\n"
+      "\tANDROID_KABI_USE(3, unsigned in_user_fault:1);\n\tANDROID_KABI_USE(4, struct mem_cgroup *memcg_in_oom);\n"
+      "#else\n\tANDROID_KABI_RESERVE(3);\n\tANDROID_KABI_RESERVE(4);\n#endif\n"))
+edit("arch/arm64/include/asm/tlbbatch.h",
+     ("#ifdef CONFIG_ARM64_ERRATUM_4193714\n\tANDROID_KABI_REPLACE(cpumask_var_t, cpumask, u64 __donotuse_b448672457);\n#endif\n",
+      "\t/* op13: KMI: with or without ARM64_ERRATUM_4193714 */\n"
+      "\tANDROID_KABI_REPLACE(cpumask_var_t, cpumask, u64 __donotuse_b448672457);\n"))
+edit("kernel/rcu/Kconfig",
+     ("\tdefault y if (PREEMPT || PREEMPT_RT || PREEMPT_DYNAMIC)\n\tselect TREE_RCU\n",
+      "\tdefault y if (PREEMPT || PREEMPT_RT || PREEMPT_DYNAMIC || PREEMPT_LAZY)\n\tselect TREE_RCU\n"))
+PY2
+	echo "KMI: task_struct as Google's with MEMCG_V1 and PREEMPT_LAZY"
+fi
 
 # f2fs: the tracepoints the OnePlus 13's io_metrics (oplus_bsp_storage_io_metrics) probes, exported --
 # ACK 6.18 exports none, its build failed at modpost and the OnePlus 15's copy, without the f2fs
@@ -1132,39 +1155,6 @@ open(p, "w").write(t.replace(a, a.replace("ret != -EINTR)", "ret != -EINTR && re
 PY2
 	echo "binder: -EAGAIN not logged as a failed ioctl"
 fi
-
-# NoMount built in (src/nomount, scripts/fetch.sh pins it) as fs/nomount, wired the way its
-# kernel/setup.sh does (a link, its Makefile line, its Kconfig in the file systems menu); CONFIG_NOMOUNT
-# in tools/config_gki.sh. The link keeps NoMount's own git tree, which its Makefile reads its version from
-NM_SRC=$ROOT/src/nomount/kernel/src
-[ -f "$NM_SRC/Kconfig" ] || { echo "NoMount: $NM_SRC missing (scripts/fetch.sh)"; exit 1; }
-ln -sfn ../../nomount/kernel/src "$C/fs/nomount"
-[ -f "$C/fs/nomount/Kconfig" ] || { echo "NoMount: fs/nomount link broken"; exit 1; }
-grep -q 'nomount/' "$C/fs/Makefile" || printf '\nobj-$(CONFIG_NOMOUNT) += nomount/\n' >> "$C/fs/Makefile"
-if ! grep -q 'source "fs/nomount/Kconfig"' "$C/fs/Kconfig"; then
-	# before the last endmenu (the file systems menu)
-	n=$(grep -n '^endmenu' "$C/fs/Kconfig" | tail -1 | cut -d: -f1)
-	sed -i "${n}i source \"fs/nomount/Kconfig\"" "$C/fs/Kconfig"
-fi
-[ "$(grep -c 'source "fs/nomount/Kconfig"' "$C/fs/Kconfig")" = 1 ] || { echo "NoMount: Kconfig edit failed"; exit 1; }
-echo "NoMount: $(git -C "$ROOT/src/nomount" describe --tags) as fs/nomount"
-
-# fgetpriority built in (src/fgetpriority, scripts/fetch.sh; Shaosu's integration, JlANBA/op13_kernel_6.18
-# 1e72ba2) as drivers/fgetpriority; CONFIG_FGETPRIORITY in tools/config_gki.sh. An app asking for
-# another user's priority (getpriority/setpriority/ioprio_* with PRIO_USER / IOPRIO_WHO_USER) is told no
-# such user has processes: those calls told apps which other apps were installed and running (root
-# managers among them). At boot it redirects the four syscalls' calls to find_user(), kprobes failing that
-FGP_SRC=$ROOT/src/fgetpriority/kernel
-[ -f "$FGP_SRC/Kconfig" ] || { echo "fgetpriority: $FGP_SRC missing (scripts/fetch.sh)"; exit 1; }
-ln -sfn ../../fgetpriority/kernel "$C/drivers/fgetpriority"
-[ -f "$C/drivers/fgetpriority/Kconfig" ] || { echo "fgetpriority: drivers/fgetpriority link broken"; exit 1; }
-grep -q 'fgetpriority/' "$C/drivers/Makefile" || printf '\nobj-$(CONFIG_FGETPRIORITY) += fgetpriority/\n' >> "$C/drivers/Makefile"
-if ! grep -q 'source "drivers/fgetpriority/Kconfig"' "$C/drivers/Kconfig"; then
-	n=$(grep -n '^endmenu' "$C/drivers/Kconfig" | tail -1 | cut -d: -f1)
-	sed -i "${n}i source \"drivers/fgetpriority/Kconfig\"" "$C/drivers/Kconfig"
-fi
-[ "$(grep -c 'source "drivers/fgetpriority/Kconfig"' "$C/drivers/Kconfig")" = 1 ] || { echo "fgetpriority: Kconfig edit failed"; exit 1; }
-echo "fgetpriority: $(git -C "$ROOT/src/fgetpriority" rev-parse --short HEAD) as drivers/fgetpriority"
 
 # HMBird II's GKI patches (src/hmbird, scripts/fetch.sh pins it; Shaosu's): the BPF verifier treats
 # struct rq's donor/curr/idle as RCU-protected task pointers and, after 8 rounds of an iterator loop,

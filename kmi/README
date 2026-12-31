@@ -1,0 +1,9 @@
+Google's android17-6.18 KMI, generation 6 (android17-6.18-kg6), as the reference of tools/kmi_check.py:
+
+- btf.xz      the BTF (every type's layout) of Google's vmlinux
+- symvers.xz  its Module.symvers (exported symbols)
+- allow.txt   differences of this kernel that are accepted, each with its reason
+
+Both come from the DDK image that KernelSU, NoMount and others build their modules with,
+ghcr.io/ylarod/ddk-min:android17-6.18-kg6 (/opt/ddk/kdir/android17-6.18; Linux 6.18.65, ACK c22205f6c5bc).
+A new KMI generation (KMI_GENERATION in the kernel's build.config.constants) needs new files.

@@ -114,6 +114,23 @@ jobs:
       - name: Build GKI kernel
         run: bash scripts/build_gki.sh
 
+      # what a module built for Google's android17-6.18 KMI would find different (kmi/README)
+      - name: KMI check
+        run: |
+          set -o pipefail
+          python3 -I tools/kmi_check.py out/gki/arch/arm64/boot/Image out/gki/Module.symvers | tee out/kmi.txt
+          mkdir -p kernel-only && cp out/gki/arch/arm64/boot/Image out/gki/System.map out/gki/.config \
+            out/gki/Module.symvers out/kmi.txt kernel-only/
+
+      # the kernel alone, without the driver layer: to test modules on it (QEMU) while the drivers build
+      - name: Kernel only
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-only-${{ github.run_number }}
+          path: kernel-only
+          include-hidden-files: true
+          retention-days: 3
+
       - name: Build SoC modules (sun)
         id: soc
         continue-on-error: true

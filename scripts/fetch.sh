@@ -30,9 +30,6 @@ INPUTS=(
 	# scripts/oplus_fix.py). Kernel side only: the scheduler itself is OnePlus' user-space plugin
 	# (libhmbirdm.so), which is not part of this kernel and not distributed with it
 	"src/hmbird|https://github.com/JlANBA/op13_hmbird_II_6.18.git|branch:main"
-	# fgetpriority (aerath-stuff/fgetpriority, GPL-2.0), built in (tools/prep_common.sh: drivers/fgetpriority):
-	# apps can no longer probe other apps' UIDs with getpriority/setpriority/ioprio_get/ioprio_set
-	"src/fgetpriority|https://github.com/aerath-stuff/fgetpriority.git|branch:master"
 	# AnyKernel3 (osm0sis): the flashable zip (scripts/build_ak3.sh). master's scripts, and the arm64-tools
 	# branch's tools (magiskboot, busybox, ...: master's are 32-bit ARM)
 	"src/AnyKernel3|https://github.com/osm0sis/AnyKernel3.git|branch:master"
@@ -158,53 +155,6 @@ MSM_REV=$(pin src/msm8750 "$MSM_URL" branch:oneplus/sm8750_b_16.0.0_oneplus_13)
 fetch_sparse src/msm8750 "$MSM_URL" "$MSM_REV" &
 msm_pid=$!
 
-# KernelSU: the official one (tiann/KernelSU), built into the kernel (tools/prep_common.sh), at main's
-# latest: the manager's CI builds follow main too. Its whole history and tags (blobless): its Kbuild
-# makes the version code the manager checks from `git rev-list --count HEAD`, the name from
-# `git describe --tags`.
-KSU_URL=https://github.com/tiann/KernelSU.git
-KSU_REV=$(pin src/KernelSU-LKM "$KSU_URL" branch:main)
-fetch_ksu() {
-	local path=src/KernelSU-LKM
-	if [ "$(git -C "$path" rev-parse -q --verify HEAD 2> /dev/null)" = "$KSU_REV" ]; then
-		echo "$path: present ($(git -C "$path" rev-parse --short HEAD))"
-		return
-	fi
-	if [ ! -d "$path/.git" ]; then
-		git clone -q --filter=blob:none --no-checkout "$KSU_URL" "$path"
-	else
-		git -C "$path" fetch -q --tags --filter=blob:none origin
-	fi
-	git -C "$path" fetch -q --filter=blob:none origin "$KSU_REV" 2> /dev/null || true
-	git -C "$path" -c advice.detachedHead=false checkout -q "$KSU_REV"
-	echo "$path: $(git -C "$path" rev-parse --short HEAD) ($(git -C "$path" describe --tags))"
-}
-fetch_ksu &
-ksu_pid=$!
-
-# NoMount (maxsteeel/nomount): KernelSU modules' files redirected in the VFS instead of mounted, built
-# in (tools/prep_common.sh: fs/nomount), at master's latest (its fixes land there before a release
-# tag). Its whole history (blobless): its Makefile reports `git rev-list --count HEAD` as the version.
-NOMOUNT_URL=https://github.com/maxsteeel/nomount.git
-NOMOUNT_REV=$(pin src/nomount "$NOMOUNT_URL" branch:master)
-fetch_nomount() {
-	local path=src/nomount
-	if [ "$(git -C "$path" rev-parse -q --verify HEAD 2> /dev/null)" = "$NOMOUNT_REV" ]; then
-		echo "$path: present ($(git -C "$path" rev-parse --short HEAD))"
-		return
-	fi
-	if [ ! -d "$path/.git" ]; then
-		git clone -q --filter=blob:none --no-checkout "$NOMOUNT_URL" "$path"
-	else
-		git -C "$path" fetch -q --tags --filter=blob:none origin
-	fi
-	git -C "$path" fetch -q --filter=blob:none origin "$NOMOUNT_REV" 2> /dev/null || true
-	git -C "$path" -c advice.detachedHead=false checkout -q "$NOMOUNT_REV"
-	echo "$path: $(git -C "$path" rev-parse --short HEAD) ($(git -C "$path" describe --tags))"
-}
-fetch_nomount &
-nomount_pid=$!
-
 pids=()
 for item in "${INPUTS[@]}"; do
 	IFS='|' read -r path url how mirror <<< "$item"
@@ -212,7 +162,7 @@ for item in "${INPUTS[@]}"; do
 	fetch "$path" "$url" "$rev" "$mirror" &
 	pids+=($!)
 done
-for p in "${pids[@]}" "$msm_pid" "$ksu_pid" "$nomount_pid"; do wait "$p"; done
+for p in "${pids[@]}" "$msm_pid"; do wait "$p"; done
 
 # the reference's 6.18 SoC integration (6.12 -> 6.18 fixes, plus kalama, which sun does not use)
 SOC=src/soc

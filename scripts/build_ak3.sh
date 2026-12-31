@@ -8,8 +8,8 @@
 # puts this kernel in it and writes it back (AnyKernel3's split_boot / flash_boot, magiskboot repack): the
 # header and the AVB footer stay the ROM's own, so the patch level always matches the ROM, and going
 # back to the stock boot stays a plain flash. Everything the kernel needs is in the Image itself: the
-# driver layer (its initramfs) and the command line (CONFIG_CMDLINE, scripts/build_bootimg.sh); KernelSU
-# is built in, so there is no init_boot to patch.
+# driver layer (its initramfs) and the command line (CONFIG_CMDLINE, scripts/build_bootimg.sh). No root
+# is built in: a root manager patches init_boot with its own module, as on a stock kernel.
 #
 # AnyKernel3 (osm0sis, src/AnyKernel3: master's scripts) with its arm64 tools (src/AnyKernel3-arm64: the
 # arm64-tools branch; master ships 32-bit ARM ones, which a 64-bit-only CPU cannot run).

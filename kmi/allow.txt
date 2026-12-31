@@ -1,0 +1,1 @@
+# kmi/allow.txt: accepted differences from Google's KMI (tools/kmi_check.py), shell patterns
