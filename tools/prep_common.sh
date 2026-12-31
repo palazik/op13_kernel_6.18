@@ -19,15 +19,6 @@ echo "logger: $([ "$LOGGER" = 1 ] && echo "built in (OP13_LOGGER=1)" || echo "of
 PERF=${OP13_PERF:-1}
 echo "performance tuning: $([ "$PERF" = 1 ] && echo "on (OP13_PERF=1)" || echo "off")"
 
-# The rest of Linux 6.18.71: Google's branch stopped part-way through merging it (scripts/fetch.sh). The
-# stable tree's own diff from the last commit merged there (3bfc1393c8c3) to v6.18.71, merged three-way
-# with Android's changes; the one conflict is in x86's KVM. Goes when the pin reaches the whole 6.18.71
-if ! grep -qx 'SUBLEVEL = 71' "$C/Makefile"; then
-	git -C "$C" apply --whitespace=nowarn "$ROOT/stable/6.18.71.patch" || { echo "stable/6.18.71.patch does not apply"; exit 1; }
-	grep -qx 'SUBLEVEL = 71' "$C/Makefile" || { echo "stable/6.18.71.patch: the kernel is not 6.18.71"; exit 1; }
-	echo "the rest of Linux 6.18.71 applied"
-fi
-
 # display driver needs the DP/HDCP/HDMI helpers and the bridge connector built in
 KG=$C/init/Kconfig.gki
 if ! grep -q 'select DRM_DISPLAY_HELPER' $KG; then
@@ -59,16 +50,6 @@ if ! grep -q 'op13: bits past reg' $NV; then
 	perl -0pi -e 's/(\t\t\tif \(info\.bit_offset >= BITS_PER_BYTE \* info\.bytes \|\|\n)\t\t\t    info\.nbits < 1 \|\|\n\t\t\t    info\.bit_offset \+ info\.nbits > BITS_PER_BYTE \* info\.bytes\) \{\n/\t\t\t\/* op13: bits past reg widen the cell, as on 6.6 *\/\n$1\t\t\t    info.nbits < 1) {\n/' $NV
 	grep -q 'op13: bits past reg' $NV || { echo "nvmem cell bits: edit failed"; exit 1; }
 	echo "nvmem: a cell's bits may run past its reg"
-fi
-
-# 6.18.71 refuses an nvmem access past the provider's size. Qualcomm's SDAM driver (the SoC's
-# qcom-spmi-sdam) gives none, so every access to the PMICs' memory failed with -ERANGE; it checks the
-# range itself (sdam_is_valid(), from 0x40 on). Without a size the check is left to the provider, as
-# before 6.18.71 (walunt236/op13_kernel_6.18 7e243e5)
-if ! grep -q 'op13: no size' $NV; then
-	perl -0pi -e 's/\tif \(offset > nvmem->size \|\| bytes > nvmem->size - offset\)\n/\t\/* op13: no size, no check: the provider makes its own *\/\n\tif (nvmem->size && (offset > nvmem->size || bytes > nvmem->size - offset))\n/g' $NV
-	[ "$(grep -c 'op13: no size' $NV)" = 2 ] || { echo "nvmem size check: edit failed"; exit 1; }
-	echo "nvmem: a provider without a size makes its own range check"
 fi
 
 # a thermal zone without a sensor in the vendor DT is skipped instead of failing the whole parse
