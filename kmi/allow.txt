@@ -1,1 +1,116 @@
-# kmi/allow.txt: accepted differences from Google's KMI (tools/kmi_check.py), shell patterns
+# kmi/allow.txt: accepted differences from Google's KMI (tools/kmi_check.py), shell patterns. Checked
+# against the sources of both versions, not only the names
+
+# Google's own changes to android17-6.18-lts between 6.18.65 (the reference) and 6.18.70 (and types that
+# embed one of those): its own newer kernels differ from the reference in the same way
+enum event_type_t
+enum prs_errcode
+enum regex_type
+enum scx_consts
+enum scx_dsq_iter_flags
+struct acc_dev
+struct acc_hid_dev
+struct bpf_htab
+struct buffer_ref
+struct cpu_suspend_ctx
+struct cpuset
+struct dm_dev_internal
+struct dma_heap
+struct epitems_head
+struct event_file_link
+struct f_hidg
+struct ffs_io_data
+struct file_range
+struct gs_port
+struct io_wait_queue
+struct io_zcrx_ifq
+struct kasan_track
+struct kvm_arch_memory_slot
+struct kvm_memory_slot
+struct kvm_pinned_page
+struct line
+struct lineevent_state
+struct mem_size_stats
+struct migrate_struct
+struct mmu_gather
+struct mr_mfc
+struct net_devmem_dmabuf_binding
+struct nf_queue_entry
+struct node_barn
+struct nvme_ctrl
+struct nvme_dev
+struct nvme_subsystem
+struct ovl_lookup_data
+struct ovl_sb
+struct pagemap_scan_private
+struct pagemapread
+struct pool_workqueue
+struct portmaster
+struct proc_maps_private
+struct rpmb_dev
+struct scx_bstr_buf
+struct scx_dump_data
+struct sleep_stack_data
+struct stackid
+struct swnode
+struct tcp_request_sock
+struct teo_cpu
+struct ublk_device
+struct unix_vertex
+struct usb_mixer_elem_info
+struct vfio_platform_device
+struct vfio_platform_reset_node
+struct vlan_dev_priv
+struct vlan_priority_tci_mapping
+struct vm_area_struct
+struct vmap_node
+struct xfrm_translator
+symbol sk_clone_lock
+symbol xfrm_bpf_md_dst
+union swap_header
+
+# Declared before use here, by definition there (or the other way round): the same type
+struct drm_bridge_funcs
+struct drm_connector_hdmi_audio_funcs
+struct scmi_message_operations
+
+# BBRv3 and AccECN (perf/patches/0002, perf/backports/0010): TCP's own types. A module that reads
+# struct tcp_sock past its first fields, or brings its own congestion control, is not compatible
+struct tcp_*
+struct bbr
+struct rate_sample
+struct inet_connection_sock
+union tcp_cc_info
+enum tcp_*
+
+# MEMCG_V1 (ColorOS mounts the v1 memory cgroup, tools/config_gki.sh): the memory cgroup's own types;
+# task_struct's two fields are in its reserved places (tools/prep_common.sh)
+struct mem_cgroup
+struct mem_cgroup_per_node
+struct memcg_vmstats
+struct memcg_vmstats_percpu
+struct task_struct
+
+# SELinux: a larger AVC cache (tools/perf_tune.py), private to avc.c; Android's netlink flags, at the end
+# of selinux_state and in a hole of policydb (tools/prep_common.sh): no other field moves
+struct avc_cache
+struct selinux_avc
+struct selinux_state
+struct policydb
+
+# Options on or off for this phone: TLS (a stock module), BPF_STREAM_PARSER, EROFS LZMA, the Xbox pad's
+# LEDs and rumble, f2fs' iostat; each only in its own subsystem's types
+struct net
+struct netns_mib
+struct sk_psock
+struct lzma2_dec
+struct usb_xpad
+struct f2fs_sb_info
+
+# Patches: the epoll wakeup of pipes (perf/backports/0009, one bool for another in the same place), page
+# faults retried under the per-VMA lock (one more value)
+struct pipe_inode_info
+enum vm_fault_reason
+
+# hwmon is the SoC's module here, hwmon.ko exports them (tools/config_gki.sh)
+symbol *hwmon*

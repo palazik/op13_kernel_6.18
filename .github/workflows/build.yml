@@ -118,7 +118,7 @@ jobs:
       - name: KMI check
         run: |
           set -o pipefail
-          python3 -I tools/kmi_check.py out/gki/arch/arm64/boot/Image out/gki/Module.symvers | tee out/kmi.txt
+          python3 -I tools/kmi_check.py out/gki/arch/arm64/boot/Image out/gki/Module.symvers --strict | tee out/kmi.txt
           mkdir -p kernel-only && cp out/gki/arch/arm64/boot/Image out/gki/System.map out/gki/.config \
             out/gki/Module.symvers out/kmi.txt kernel-only/
 
